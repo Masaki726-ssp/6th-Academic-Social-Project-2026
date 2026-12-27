@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#7B0018">
+  <meta name="description" content="เว็บแอปพลิเคชันออกแบบ สแกน และตรวจกระดาษคำตอบออนไลน์ โครงการสังคมวิชาการครั้งที่ 6 สาขาวิชาสังคมศึกษา คณะครุศาสตร์ มหาวิทยาลัยราชภัฏสวนสุนันทา">
+
+  <title>OMR สังคมวิชาการครั้งที่ 6 — ระบบตรวจกระดาษคำตอบออนไลน์</title>
+
+  <!-- Favicon & PWA -->
+  <link rel="icon" type="image/png" href="assets/logo.png">
+  <link rel="apple-touch-icon" href="assets/logo.png">
+  <link rel="manifest" href="manifest.json">
+
+  <!-- Thai Google Fonts: Prompt & Sarabun -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+
+  <!-- App Theme & Print Styles -->
+  <link rel="stylesheet" href="css/styles.css">
+
+  <!-- External CDN Libraries -->
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <!-- OpenCV.js loads asynchronously so UI never blocks -->
+  <script async src="https://docs.opencv.org/4.10.0/opencv.js"></script>
+</head>
+<body>
+
+  <!-- Loading Screen -->
+  <div class="loading-screen" id="loading-screen">
+    <img src="assets/logo.png" alt="โลโก้สังคมวิชาการครั้งที่ 6" class="loading-logo">
+    <div style="text-align:center;">
+      <div class="font-head" style="font-size:1.25rem; font-weight:700; color:var(--gold);">OMR สังคมวิชาการครั้งที่ 6</div>
+      <div style="font-size:0.88rem; opacity:0.9;">กำลังเตรียมระบบตรวจกระดาษคำตอบ...</div>
+    </div>
+    <div class="spinner"></div>
+  </div>
+
+  <!-- Login View -->
+  <main class="login-view" id="login-view">
+    <div class="login-card">
+      <div class="login-logo-wrap">
+        <img src="assets/logo.png" alt="โลโก้โครงการสังคมวิชาการครั้งที่ 6">
+      </div>
+      <div class="login-badge">
+        <i class="fa-solid fa-qrcode"></i> Academic Society Project 6 · OMR System
+      </div>
+      <h1 class="login-title">ระบบตรวจกระดาษคำตอบออนไลน์</h1>
+      <p class="login-subtitle">โครงการสังคมวิชาการครั้งที่ 6<br>สาขาวิชาสังคมศึกษา คณะครุศาสตร์ มร.สส.</p>
+
+      <form id="login-form" class="login-form" autocomplete="on">
+        <div id="login-error" class="login-error hidden"></div>
+
+        <div class="form-group">
+          <label class="form-label" for="login-username">ชื่อผู้ใช้ (Username)</label>
+          <input type="text" id="login-username" class="form-control" placeholder="กรอกชื่อผู้ใช้" autocomplete="username" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="login-password">รหัสผ่าน (Password)</label>
+          <div class="password-wrap">
+            <input type="password" id="login-password" class="form-control" placeholder="กรอกรหัสผ่าน" autocomplete="current-password" style="padding-right:40px;" required>
+            <button type="button" id="login-toggle-pass" class="password-toggle" aria-label="แสดง/ซ่อนรหัสผ่าน">
+              <i class="fa-solid fa-eye"></i>
+            </button>
+          </div>
+        </div>
+
+        <label class="form-check">
+          <input type="checkbox" id="login-remember" checked>
+          <span>จดจำการเข้าสู่ระบบ (Remember Me)</span>
+        </label>
+
+        <button type="submit" class="btn btn-primary btn-lg btn-block" style="margin-top:4px;">
+          <i class="fa-solid fa-right-to-bracket"></i> เข้าสู่ระบบ
+        </button>
+      </form>
+
+      <div class="login-footer">
+        สาขาวิชาสังคมศึกษา คณะครุศาสตร์ มหาวิทยาลัยราชภัฏสวนสุนันทา
+      </div>
+    </div>
+  </main>
+
+  <!-- Main Authenticated App Shell -->
+  <div class="app-shell hidden" id="app-shell">
+    <!-- Desktop Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <img src="assets/logo.png" alt="Logo">
+        <div>
+          <div class="sidebar-brand-title">สังคมวิชาการ 6</div>
+          <div class="sidebar-brand-sub">ระบบตรวจ OMR ออนไลน์</div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button class="nav-item active" data-route="dashboard"><i class="fa-solid fa-gauge-high"></i><span>แดชบอร์ดภาพรวม</span></button>
+        <button class="nav-item" data-route="exams"><i class="fa-solid fa-file-signature"></i><span>ชุดข้อสอบและเฉลย</span></button>
+        <button class="nav-item" data-route="designer"><i class="fa-solid fa-ruler-combined"></i><span>ออกแบบกระดาษคำตอบ</span></button>
+        <button class="nav-item" data-route="scanner"><i class="fa-solid fa-camera"></i><span>สแกนตรวจกระดาษ</span></button>
+        <button class="nav-item" data-route="students"><i class="fa-solid fa-users"></i><span>รายชื่อผู้เข้าสอบ</span></button>
+        <button class="nav-item" data-route="reports"><i class="fa-solid fa-chart-column"></i><span>รายงานและวิเคราะห์</span></button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-pill">
+          <div class="user-pill-avatar"><i class="fa-solid fa-user-shield"></i></div>
+          <div style="min-width:0;">
+            <div class="font-head" style="font-weight:700; color:var(--gold); font-size:0.84rem;" id="sidebar-username">SA62026</div>
+            <div style="font-size:0.72rem; opacity:0.8;">กรรมการฝ่ายวิชาการ</div>
+          </div>
+        </div>
+        <button class="btn btn-gold btn-sm btn-block" id="btn-logout"><i class="fa-solid fa-right-from-bracket"></i> ออกจากระบบ</button>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <img src="assets/logo.png" alt="Logo" class="topbar-mobile-logo">
+          <h1 class="topbar-title" id="topbar-title">แดชบอร์ดภาพรวม</h1>
+        </div>
+        <div class="topbar-right">
+          <button type="button" class="sync-pill" id="sync-pill" title="ตรวจสอบสถานะการซิงก์ Cloud">
+            <span class="sync-dot demo" id="sync-dot"></span>
+            <span class="sync-text" id="sync-text">โหมด Local Demo</span>
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm icon-btn" id="btn-logout-top" title="ออกจากระบบ">
+            <i class="fa-solid fa-right-from-bracket"></i>
+          </button>
+        </div>
+      </header>
+
+      <div class="demo-banner hidden" id="demo-banner">
+        <div>
+          <i class="fa-solid fa-circle-info"></i>
+          <strong>โหมดทดลองใช้งาน (Local Demo):</strong> ยังไม่ได้ตั้งค่า Firebase Config ใน <code>js/config.js</code> ข้อมูลจะถูกบันทึกไว้เฉพาะเบราว์เซอร์นี้
+        </div>
+        <button class="btn btn-outline btn-sm" id="btn-demo-info">วิธีเชื่อมต่อ Cloud</button>
+      </div>
+
+      <main class="page-content">
+        <section id="page-dashboard" class="page-section active"></section>
+        <section id="page-exams" class="page-section"></section>
+        <section id="page-designer" class="page-section"></section>
+        <section id="page-scanner" class="page-section"></section>
+        <section id="page-students" class="page-section"></section>
+        <section id="page-reports" class="page-section"></section>
+      </main>
+    </div>
+
+    <!-- Mobile Bottom Navigation (One-hand friendly) -->
+    <nav class="bottom-nav">
+      <button class="bottom-nav-btn active" data-route="dashboard"><i class="fa-solid fa-house"></i><span>หน้าหลัก</span></button>
+      <button class="bottom-nav-btn" data-route="exams"><i class="fa-solid fa-key"></i><span>ข้อสอบ</span></button>
+      <button class="bottom-nav-btn scan-fab" data-route="scanner">
+        <span class="fab-circle"><i class="fa-solid fa-camera"></i></span>
+        <span>สแกน</span>
+      </button>
+      <button class="bottom-nav-btn" data-route="students"><i class="fa-solid fa-users"></i><span>ผู้สอบ</span></button>
+      <button class="bottom-nav-btn" data-route="reports"><i class="fa-solid fa-chart-column"></i><span>รายงาน</span></button>
+    </nav>
+  </div>
+
+  <!-- Print-only Report Container -->
+  <div class="print-only-container" id="print-report-container"></div>
+
+  <!-- Custom Modal & Toast Mounts -->
+  <div id="modal-root"></div>
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- App Scripts -->
+  <script src="js/config.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/exams.js"></script>
+  <script src="js/designer.js"></script>
+  <script src="js/omr-engine.js"></script>
+  <script src="js/scanner.js"></script>
+  <script src="js/students.js"></script>
+  <script src="js/reports.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
